@@ -70,8 +70,6 @@ def _read_cache_write_tokens(content: bytes) -> int | None:
 async def _get_cache_headers(
     request: FastAPIRequest, request_body: Mapping[str, Any], content: bytes
 ) -> dict[str, str] | None:
-    # A cache write means the upstream now holds the prompt prefix,
-    # so DIAL Core should pin the upstream for the follow-up requests
     cache_write_tokens = _read_cache_write_tokens(content)
     if cache_write_tokens is None or cache_write_tokens <= 0:
         return None
