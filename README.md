@@ -1815,7 +1815,6 @@ Current limitations:
 1. Streaming isn't supported. The upstream rejects `"stream": true` with `400`, and the adapter passes the error through.
 2. Only the v1 API is supported. The dated form of the Azure OpenAI API *(`/openai/decisions?api-version=${API_VERSION}`)* isn't exposed by the adapter, and a dated Azure OpenAI upstream endpoint is rejected with `502`.
 3. Only the OpenAI Platform and Azure OpenAI upstreams are supported.
-4. The DIAL caching headers are based on `usage.input_tokens`, which includes the question tokens. Therefore the headers may be returned even if the upstream didn't cache anything. See [Prompt caching for Decisions API](#decisions-api).
 
 ### Supported upstream Decisions APIs
 
@@ -2457,15 +2456,12 @@ The [Decisions API](#decisions-api-deployments) upstreams cache the shared `inpu
 }
 ```
 
-The adapter returns the `X-DIAL-CACHE-BREAKPOINT-PATH` and `X-DIAL-CACHE-EXPIRE-AT` headers when the upstream responds with `200` and `usage.input_tokens` is at least `1024`. The cache expires in 30 minutes, matching the default `prompt_cache_options.ttl` of the upstream *(`"30m"`)*.
+The adapter returns the `X-DIAL-CACHE-BREAKPOINT-PATH` and `X-DIAL-CACHE-EXPIRE-AT` headers when the upstream responds with `200` and reports a cache write *(`usage.input_tokens_details.cache_write_tokens` is greater than `0`)*, so that DIAL Core pins the upstream holding the cached prefix for the follow-up requests. A response served from the cache writes nothing, so it carries no headers. The cache expires in 30 minutes, matching the default `prompt_cache_options.ttl` of the upstream *(`"30m"`)*.
 
 The breakpoint is set at:
 
 - the last `input` item, by default;
 - the last `input` item with a `prompt_cache_breakpoint` content part, when `prompt_cache_options.mode` is `"explicit"`. If there is no such item, no headers are returned, since the upstream caches nothing in this case.
-
-> [!NOTE]
-> `usage.input_tokens` includes the question tokens, whereas the upstream caches only the `input` prefix of at least 1024 tokens. Therefore the headers may be returned for a request whose `input` is too short to be cached.
 
 ---
 

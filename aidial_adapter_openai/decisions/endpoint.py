@@ -49,14 +49,19 @@ _DECISIONS_TTL_SEC = 30 * 60
 _DROPPED_HEADERS = ("content-length", "content-encoding")
 
 
-def _read_input_tokens(content: bytes) -> int | None:
+def _read_cache_write_tokens(content: bytes) -> int | None:
     try:
         body = json.loads(content)
     except ValueError:
         return None
 
     usage = body.get("usage") if isinstance(body, dict) else None
-    tokens = usage.get("input_tokens") if isinstance(usage, dict) else None
+    details = (
+        usage.get("input_tokens_details") if isinstance(usage, dict) else None
+    )
+    tokens = (
+        details.get("cache_write_tokens") if isinstance(details, dict) else None
+    )
     if isinstance(tokens, int) and not isinstance(tokens, bool):
         return tokens
     return None
@@ -65,17 +70,15 @@ def _read_input_tokens(content: bytes) -> int | None:
 async def _get_cache_headers(
     request: FastAPIRequest, request_body: Mapping[str, Any], content: bytes
 ) -> dict[str, str] | None:
-    input_tokens = _read_input_tokens(content)
-    if input_tokens is None:
+    # A cache write means the upstream now holds the prompt prefix,
+    # so DIAL Core should pin the upstream for the follow-up requests
+    cache_write_tokens = _read_cache_write_tokens(content)
+    if cache_write_tokens is None or cache_write_tokens <= 0:
         return None
-
-    async def get_tokens() -> int:
-        return input_tokens
 
     return await build_cache_headers(
         request_headers=request.headers,
         breakpoint_path=get_decisions_breakpoint_path(request_body),
-        get_request_tokens=get_tokens,
         ttl_sec=_DECISIONS_TTL_SEC,
     )
 

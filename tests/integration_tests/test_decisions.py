@@ -80,6 +80,15 @@ def _cached_tokens(response: httpx.Response) -> int:
     return _usage(response)["input_tokens_details"]["cached_tokens"]
 
 
+def _cache_write_tokens(response: httpx.Response) -> int:
+    return _usage(response)["input_tokens_details"]["cache_write_tokens"]
+
+
+def _assert_no_cache_headers(response: httpx.Response) -> None:
+    assert _CACHE_BREAKPOINT_PATH not in response.headers
+    assert _CACHE_EXPIRE_AT not in response.headers
+
+
 def _assert_cache_headers(response: httpx.Response) -> None:
     now = time.time()
     assert response.headers.get(_CACHE_BREAKPOINT_PATH) == (
@@ -122,8 +131,7 @@ async def test_answers_without_cache_headers(
         "score",
         "refusal",
     }
-    assert _CACHE_BREAKPOINT_PATH not in response.headers
-    assert _CACHE_EXPIRE_AT not in response.headers
+    _assert_no_cache_headers(response)
 
 
 async def test_prompt_caching(
@@ -131,15 +139,16 @@ async def test_prompt_caching(
 ) -> None:
     body = {"input": _create_long_input(), "questions": [_PREDICATE]}
 
+    # The first call writes the prefix to the cache: pin the upstream
     first = await _decide(test_app, decisions_deployment, body)
     assert _usage(first)["input_tokens"] >= 2000
+    assert _cache_write_tokens(first) > 0
     _assert_cache_headers(first)
 
     for attempt in range(_CACHE_RETRIES + 1):
         if attempt:
             await asyncio.sleep(_CACHE_RETRY_DELAY_SEC)
         second = await _decide(test_app, decisions_deployment, body)
-        _assert_cache_headers(second)
         if _cached_tokens(second) > 0:
             break
 
@@ -148,7 +157,10 @@ async def test_prompt_caching(
         f"attempts={attempt + 1} input_tokens={usage['input_tokens']}"
         f" cached_tokens={_cached_tokens(second)}"
     )
+    # A cache hit writes nothing, so there is nothing new to pin
     assert _cached_tokens(second) > 0
+    assert _cache_write_tokens(second) == 0
+    _assert_no_cache_headers(second)
 
 
 async def test_stream_is_rejected(

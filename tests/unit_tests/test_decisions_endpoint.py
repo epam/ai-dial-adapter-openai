@@ -317,8 +317,17 @@ async def test_only_v1_route_exposed(test_app: httpx.AsyncClient):
 # Caching headers
 
 
-def _usage_response(input_tokens: int) -> dict[str, Any]:
-    return {"json": _RESPONSE | {"usage": {"input_tokens": input_tokens}}}
+def _usage_response(
+    cache_write_tokens: int, cached_tokens: int = 0
+) -> dict[str, Any]:
+    usage = {
+        "input_tokens": 2716,
+        "input_tokens_details": {
+            "cached_tokens": cached_tokens,
+            "cache_write_tokens": cache_write_tokens,
+        },
+    }
+    return {"json": _RESPONSE | {"usage": usage}}
 
 
 async def _post_caching(
@@ -355,7 +364,7 @@ def _text_message(text: str, *, breakpoint: bool = False) -> dict[str, Any]:
 
 @respx.mock
 async def test_cache_headers_string_input(test_app: httpx.AsyncClient):
-    _upstream(**_usage_response(1024))
+    _upstream(**_usage_response(2566))
 
     before = int(time.time())
     response = await _post_caching(test_app, {"input": "..."})
@@ -369,7 +378,7 @@ async def test_cache_headers_string_input(test_app: httpx.AsyncClient):
 
 @respx.mock
 async def test_cache_headers_list_input(test_app: httpx.AsyncClient):
-    _upstream(**_usage_response(2716))
+    _upstream(**_usage_response(2566))
 
     response = await _post_caching(
         test_app, {"input": [_text_message("m0"), _text_message("m1")]}
@@ -379,11 +388,14 @@ async def test_cache_headers_list_input(test_app: httpx.AsyncClient):
     assert response.headers[_CACHE_BREAKPOINT_PATH] == "prefix.body.input[1]"
 
 
+@pytest.mark.parametrize(
+    "cached_tokens", [0, 2566], ids=["nothing_cached", "cache_hit"]
+)
 @respx.mock
-async def test_no_cache_headers_below_token_threshold(
-    test_app: httpx.AsyncClient,
+async def test_no_cache_headers_without_cache_write(
+    test_app: httpx.AsyncClient, cached_tokens: int
 ):
-    _upstream(**_usage_response(1023))
+    _upstream(**_usage_response(0, cached_tokens=cached_tokens))
 
     response = await _post_caching(test_app, {"input": "..."})
 
@@ -395,7 +407,7 @@ async def test_no_cache_headers_below_token_threshold(
 async def test_no_cache_headers_without_dial_request_header(
     test_app: httpx.AsyncClient,
 ):
-    _upstream(**_usage_response(5000))
+    _upstream(**_usage_response(2566))
 
     response = await _post_caching(
         test_app, {"input": "..."}, caching_enabled=False
@@ -420,8 +432,13 @@ async def test_no_cache_headers_on_upstream_error(test_app: httpx.AsyncClient):
 
 @pytest.mark.parametrize(
     "usage",
-    [None, {"input_tokens": "5000"}, {"input_tokens": True}],
-    ids=["usage_missing", "tokens_str", "tokens_bool"],
+    [
+        None,
+        {"input_tokens": 2716},
+        {"input_tokens_details": {"cache_write_tokens": "2566"}},
+        {"input_tokens_details": {"cache_write_tokens": True}},
+    ],
+    ids=["usage_missing", "details_missing", "tokens_str", "tokens_bool"],
 )
 @respx.mock
 async def test_no_cache_headers_without_valid_usage(
@@ -456,7 +473,7 @@ async def test_no_cache_headers_for_non_json_body(test_app: httpx.AsyncClient):
 async def test_no_cache_headers_in_explicit_mode_without_breakpoints(
     test_app: httpx.AsyncClient,
 ):
-    _upstream(**_usage_response(5000))
+    _upstream(**_usage_response(2566))
 
     response = await _post_caching(
         test_app, _explicit_request(_text_message("m0"), _text_message("m1"))
@@ -470,7 +487,7 @@ async def test_no_cache_headers_in_explicit_mode_without_breakpoints(
 async def test_cache_headers_at_last_explicit_breakpoint(
     test_app: httpx.AsyncClient,
 ):
-    _upstream(**_usage_response(5000))
+    _upstream(**_usage_response(2566))
 
     response = await _post_caching(
         test_app,
