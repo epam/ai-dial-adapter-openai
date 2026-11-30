@@ -33,14 +33,14 @@ from openai.types.responses.response_input_param import (
     Message,
 )
 
+from aidial_adapter_openai.dial_api.attachment import (
+    download_dial_urls_in_request,
+)
 from aidial_adapter_openai.dial_api.storage import (
     FileStorage,
 )
 from aidial_adapter_openai.responses.attachments import (
     RESPONSES_ATTACHMENT_RULES,
-)
-from aidial_adapter_openai.utils.attachment_rules import (
-    download_dial_urls_in_request,
 )
 from tests.conftest import OpenAIClientFactory
 from tests.utils.mock_server import MockServer

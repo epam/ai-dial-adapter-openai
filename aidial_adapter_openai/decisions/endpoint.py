@@ -17,11 +17,11 @@ from aidial_adapter_openai.configuration.deployment_type import (
 from aidial_adapter_openai.decisions.attachments import (
     DECISIONS_ATTACHMENT_RULES,
 )
-from aidial_adapter_openai.dial_api.request import get_upstream_endpoint
-from aidial_adapter_openai.dial_api.storage import create_file_storage
-from aidial_adapter_openai.utils.attachment_rules import (
+from aidial_adapter_openai.dial_api.attachment import (
     download_dial_urls_in_request,
 )
+from aidial_adapter_openai.dial_api.request import get_upstream_endpoint
+from aidial_adapter_openai.dial_api.storage import create_file_storage
 from aidial_adapter_openai.utils.caching import (
     build_cache_headers,
     get_decisions_breakpoint_path,

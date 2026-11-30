@@ -1,4 +1,4 @@
-from aidial_adapter_openai.utils.attachment_rules import AttachmentRule
+from aidial_adapter_openai.dial_api.attachment import AttachmentRule
 
 RESPONSES_ATTACHMENT_RULES = [
     AttachmentRule(

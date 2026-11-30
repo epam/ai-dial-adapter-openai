@@ -18,6 +18,9 @@ from aidial_adapter_openai.configuration.app_config import DeploymentAPIType
 from aidial_adapter_openai.configuration.deployment_type import (
     ChatCompletionDeploymentType as D,
 )
+from aidial_adapter_openai.dial_api.attachment import (
+    download_dial_urls_in_request,
+)
 from aidial_adapter_openai.dial_api.request import (
     get_upstream_endpoint,
 )
@@ -26,9 +29,6 @@ from aidial_adapter_openai.dial_api.storage import (
 )
 from aidial_adapter_openai.responses.attachments import (
     RESPONSES_ATTACHMENT_RULES,
-)
-from aidial_adapter_openai.utils.attachment_rules import (
-    download_dial_urls_in_request,
 )
 from aidial_adapter_openai.utils.caching import (
     build_cache_headers,
