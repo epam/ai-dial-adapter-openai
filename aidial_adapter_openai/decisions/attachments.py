@@ -1,4 +1,4 @@
-from aidial_adapter_openai.responses.request import AttachmentRule
+from aidial_adapter_openai.utils.attachment_rules import AttachmentRule
 
 # Decisions rejects files, so only images are inlined
 DECISIONS_ATTACHMENT_RULES = [

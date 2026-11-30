@@ -11,7 +11,7 @@ from aidial_adapter_openai.decisions.attachments import (
     DECISIONS_ATTACHMENT_RULES,
 )
 from aidial_adapter_openai.dial_api.storage import FileStorage
-from aidial_adapter_openai.responses.request import (
+from aidial_adapter_openai.utils.attachment_rules import (
     download_dial_urls_in_request,
 )
 

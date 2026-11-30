@@ -1,16 +1,10 @@
-from collections.abc import Sequence
-from dataclasses import dataclass
-from functools import cache
-from typing import Any, assert_never
+from typing import assert_never
 
-import jmespath
 from openai.types.responses import (
     ResponseFormatTextConfigParam,
     ResponseFormatTextJSONSchemaConfigParam,
 )
 
-from aidial_adapter_openai.dial_api.resource import URLResource
-from aidial_adapter_openai.dial_api.storage import FileStorage
 from aidial_adapter_openai.utils.validation import RequestValue
 
 
@@ -41,85 +35,3 @@ def convert_response_format(
             return ret
         case _:
             assert_never(response_format_type)
-
-
-async def _download_url_field(
-    file_storage: FileStorage, obj: dict, field: str
-) -> str | None:
-    if not (url := obj.get(field)) or not isinstance(url, str):
-        return None
-
-    if not file_storage.is_dial_url(url):
-        return None
-
-    dial_resource = URLResource(url=url, entity_name=field)
-    resource = await dial_resource.download(file_storage)
-    return resource.to_data_url()
-
-
-@cache
-def _compile_jmespath(path: str) -> jmespath.parser.ParsedResult:
-    return jmespath.compile(path)
-
-
-@dataclass
-class AttachmentRule:
-    path: str
-    src_field: str
-    dst_field: str | None = None
-
-    async def apply(self, file_storage: FileStorage, request: Any) -> bool:
-        request_modified = False
-
-        for obj in _compile_jmespath(self.path).search(request) or []:
-            if not isinstance(obj, dict):
-                continue
-
-            if data_url := await _download_url_field(
-                file_storage, obj, self.src_field
-            ):
-                if self.dst_field is None:
-                    obj[self.src_field] = data_url
-                else:
-                    obj.pop(self.src_field, None)
-                    obj[self.dst_field] = data_url
-                request_modified = True
-
-        return request_modified
-
-
-_attachment_rules = [
-    AttachmentRule(
-        "input[?type == null || type == 'message'].content[] | [?type == 'input_image']",
-        "image_url",
-    ),
-    AttachmentRule(
-        "input[?type == null || type == 'message'].content[] | [?type == 'input_file']",
-        "file_url",
-        "file_data",
-    ),
-    AttachmentRule(
-        "input[?type == 'custom_tool_call_output' || type == 'function_call_output'].output[] | [?type == 'input_image']",
-        "image_url",
-    ),
-    AttachmentRule(
-        "input[?type == 'custom_tool_call_output' || type == 'function_call_output'].output[] | [?type == 'input_file']",
-        "file_url",
-        "file_data",
-    ),
-]
-
-
-async def download_dial_urls_in_request(
-    file_storage: FileStorage | None,
-    request: Any,
-    rules: Sequence[AttachmentRule] = _attachment_rules,
-) -> bool:
-    if file_storage is None:
-        return False
-
-    request_modified = False
-    for rule in rules:
-        request_modified |= await rule.apply(file_storage, request)
-
-    return request_modified

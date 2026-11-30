@@ -19,7 +19,7 @@ from aidial_adapter_openai.decisions.attachments import (
 )
 from aidial_adapter_openai.dial_api.request import get_upstream_endpoint
 from aidial_adapter_openai.dial_api.storage import create_file_storage
-from aidial_adapter_openai.responses.request import (
+from aidial_adapter_openai.utils.attachment_rules import (
     download_dial_urls_in_request,
 )
 from aidial_adapter_openai.utils.caching import (
@@ -40,7 +40,8 @@ from aidial_adapter_openai.utils.upstream_headers import (
 )
 
 # Matches the Decisions `prompt_cache_options.ttl` default of "30m",
-# the only documented value.
+# the only supported value:
+# https://developers.openai.com/api/reference/resources/decisions/methods/create
 _DECISIONS_TTL_SEC = 30 * 60
 
 # The upstream body is relayed decoded,
@@ -68,8 +69,6 @@ async def _get_cache_headers(
     if input_tokens is None:
         return None
 
-    # The usage reported by the upstream response stands in
-    # for the request tokens
     async def get_tokens() -> int:
         return input_tokens
 
@@ -118,7 +117,6 @@ async def decisions_create(request: FastAPIRequest) -> FastAPIResponse:
         rules=DECISIONS_ATTACHMENT_RULES,
     )
 
-    # The query string is not forwarded, api-version included
     response = await client.request(
         cast_to=httpx.Response,
         options=FinalRequestOptions.construct(
@@ -126,6 +124,7 @@ async def decisions_create(request: FastAPIRequest) -> FastAPIResponse:
             url="/decisions",
             json_data=raw_body if request_modified else await request.body(),
         ),
+        # The Decisions API has no streaming mode
         stream=False,
     )
     content = await response.aread()

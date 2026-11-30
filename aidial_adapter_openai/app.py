@@ -78,9 +78,9 @@ def create_app(
     app.get("/health")(endpoints.health)
 
     mount_openai_api(app, path="/openai")
+    mount_decisions_api(app, path="/openai")
     mount_anthropic_api(app, get_anthropic_client, path="/anthropic")
     mount_translator(app, _get_dial_client, path="/openaiChatCompletions")
-    mount_decisions_api(app, path="/openai")
 
     app.add_exception_handler(fastapi.HTTPException, fastapi_exception_handler)
 

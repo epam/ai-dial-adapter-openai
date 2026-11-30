@@ -24,7 +24,10 @@ from aidial_adapter_openai.dial_api.request import (
 from aidial_adapter_openai.dial_api.storage import (
     create_file_storage,
 )
-from aidial_adapter_openai.responses.request import (
+from aidial_adapter_openai.responses.attachments import (
+    RESPONSES_ATTACHMENT_RULES,
+)
+from aidial_adapter_openai.utils.attachment_rules import (
     download_dial_urls_in_request,
 )
 from aidial_adapter_openai.utils.caching import (
@@ -115,7 +118,7 @@ async def _prepare_request_body(
     file_storage = create_file_storage(request.headers)
     raw_body = request_body.unwrap_dict()
     request_modified = await download_dial_urls_in_request(
-        file_storage, raw_body
+        file_storage, raw_body, RESPONSES_ATTACHMENT_RULES
     )
 
     return raw_body if request_modified else await request.body()
