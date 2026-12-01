@@ -157,10 +157,9 @@ async def test_prompt_caching(
         f"attempts={attempt + 1} input_tokens={usage['input_tokens']}"
         f" cached_tokens={_cached_tokens(second)}"
     )
-    # A cache hit writes nothing, so there is nothing new to pin
+    # The cache hit keeps the upstream pinned
     assert _cached_tokens(second) > 0
-    assert _cache_write_tokens(second) == 0
-    _assert_no_cache_headers(second)
+    _assert_cache_headers(second)
 
 
 async def test_stream_is_rejected(

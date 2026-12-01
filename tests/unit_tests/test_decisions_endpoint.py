@@ -2,18 +2,14 @@
 The Decisions API passthrough, against a mocked upstream.
 """
 
-import base64
 import gzip
 import json
 import time
 from typing import Any
-from unittest.mock import patch
 
 import httpx
 import pytest
 import respx
-
-from aidial_adapter_openai.dial_api.storage import FileStorage
 
 _AZURE_UPSTREAM = "http://test-upstream-hostname/openai/v1/decisions"
 _OPENAI_UPSTREAM = "https://api.openai.com/v1/decisions"
@@ -23,11 +19,8 @@ _PATH = "/openai/v1/decisions"
 _CACHE_BREAKPOINT_PATH = "X-DIAL-CACHE-BREAKPOINT-PATH"
 _CACHE_EXPIRE_AT = "X-DIAL-CACHE-EXPIRE-AT"
 
-_DIAL_URL = "http://test-dial-url"
-_IMAGE_URL = "files/images/img.jpg"
-
-# Spacing, key order and a field unknown to the adapter: a request
-# with no attachment to inline must reach the upstream byte for byte.
+# Spacing, key order and a field unknown to the adapter:
+# the request must reach the upstream byte for byte.
 _REQUEST_BODY = (
     b'{"questions": [{"type": "predicate", "name": "damaged",'
     b' "instructions": "Is the item damaged?"}],  "model": "gpt-6-luna",'
@@ -318,7 +311,7 @@ async def test_only_v1_route_exposed(test_app: httpx.AsyncClient):
 
 
 def _usage_response(
-    cache_write_tokens: int, cached_tokens: int = 0
+    cache_write_tokens: int = 0, cached_tokens: int = 0
 ) -> dict[str, Any]:
     usage = {
         "input_tokens": 2716,
@@ -388,14 +381,21 @@ async def test_cache_headers_list_input(test_app: httpx.AsyncClient):
     assert response.headers[_CACHE_BREAKPOINT_PATH] == "prefix.body.input[1]"
 
 
-@pytest.mark.parametrize(
-    "cached_tokens", [0, 2566], ids=["nothing_cached", "cache_hit"]
-)
 @respx.mock
-async def test_no_cache_headers_without_cache_write(
-    test_app: httpx.AsyncClient, cached_tokens: int
+async def test_cache_headers_on_cache_hit(test_app: httpx.AsyncClient):
+    _upstream(**_usage_response(cached_tokens=2566))
+
+    response = await _post_caching(test_app, {"input": "..."})
+
+    assert response.status_code == 200
+    assert response.headers[_CACHE_BREAKPOINT_PATH] == "prefix.body.input[0]"
+
+
+@respx.mock
+async def test_no_cache_headers_without_cache_tokens(
+    test_app: httpx.AsyncClient,
 ):
-    _upstream(**_usage_response(0, cached_tokens=cached_tokens))
+    _upstream(**_usage_response())
 
     response = await _post_caching(test_app, {"input": "..."})
 
@@ -436,9 +436,8 @@ async def test_no_cache_headers_on_upstream_error(test_app: httpx.AsyncClient):
         None,
         {"input_tokens": 2716},
         {"input_tokens_details": {"cache_write_tokens": "2566"}},
-        {"input_tokens_details": {"cache_write_tokens": True}},
     ],
-    ids=["usage_missing", "details_missing", "tokens_str", "tokens_bool"],
+    ids=["usage_missing", "details_missing", "tokens_str"],
 )
 @respx.mock
 async def test_no_cache_headers_without_valid_usage(
@@ -498,58 +497,3 @@ async def test_cache_headers_at_last_explicit_breakpoint(
 
     assert response.status_code == 200
     assert response.headers[_CACHE_BREAKPOINT_PATH] == "prefix.body.input[0]"
-
-
-# Attachments
-
-
-@pytest.fixture
-def mock_file_storage():
-    file_storage = FileStorage.create(
-        dial_url=_DIAL_URL, api_key="test-api-key"
-    )
-    with patch(
-        "aidial_adapter_openai.decisions.endpoint.create_file_storage",
-        return_value=file_storage,
-    ):
-        yield
-
-
-def _image_request(image_url: str) -> bytes:
-    return (
-        b'{"model": "gpt-6-luna",  "input": [{"role": "user", "content":'
-        b' [{"type": "input_image", "image_url": "'
-        + image_url.encode()
-        + b'"}]}], "questions": []}'
-    )
-
-
-@respx.mock
-async def test_dial_image_inlined(
-    test_app: httpx.AsyncClient, mock_file_storage
-):
-    respx.get(f"{_DIAL_URL}/v1/{_IMAGE_URL}").respond(text="file-content")
-    upstream = _upstream()
-
-    response = await _post(test_app, _image_request(_IMAGE_URL))
-
-    assert response.status_code == 200
-    body = json.loads(_last_request(upstream).content)
-    encoded = base64.b64encode(b"file-content").decode()
-    assert (
-        body["input"][0]["content"][0]["image_url"]
-        == f"data:image/jpeg;base64,{encoded}"
-    )
-
-
-@respx.mock
-async def test_no_dial_urls_bytes_preserved(
-    test_app: httpx.AsyncClient, mock_file_storage
-):
-    upstream = _upstream()
-    request = _image_request("https://example.com/img.jpg")
-
-    response = await _post(test_app, request)
-
-    assert response.status_code == 200
-    assert _last_request(upstream).content == request

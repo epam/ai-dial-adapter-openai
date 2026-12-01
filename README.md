@@ -1800,9 +1800,9 @@ The `extra_data.vendor` field is required to enable the [prompt caching](#alibab
 
 ## Decisions API deployments
 
-**Since:** `ai-dial-adapter-openai:0.47.0` AND `ai-dial-core:TBD`
+**Since:** `ai-dial-adapter-openai:0.47.0`
 
-The adapter is able to proxy requests to models supporting [Decisions API](https://developers.openai.com/api/reference/resources/decisions/methods/create). Successful (`200`) response bodies are relayed as is. In the request, DIAL storage URLs in `input_image.image_url` (in input messages, tool call outputs and question instructions) are downloaded and inlined as base64 data URLs; other URLs are left untouched. Upstream errors keep their status code and `error` fields, but the error body is re-serialized by the adapter, so key order and whitespace may differ from the upstream's.
+The adapter is able to proxy requests to models supporting [Decisions API](https://developers.openai.com/api/reference/resources/decisions/methods/create). Requests and successful (`200`) response bodies are relayed as is. Upstream errors keep their status code and `error` fields, but the error body is re-serialized by the adapter, so key order and whitespace may differ from the upstream's.
 
 The following Decisions API endpoint is exposed by the adapter:
 
@@ -1812,18 +1812,16 @@ POST ${ADAPTER_ORIGIN}/openai/v1/decisions
 
 Current limitations:
 
-1. Streaming isn't supported. The upstream rejects `"stream": true` with `400`, and the adapter passes the error through.
-2. Only the v1 API is supported. The dated form of the Azure OpenAI API *(`/openai/decisions?api-version=${API_VERSION}`)* isn't exposed by the adapter, and a dated Azure OpenAI upstream endpoint is rejected with `502`.
-3. Only the OpenAI Platform and Azure OpenAI upstreams are supported.
+1. Only the v1 API is supported. The dated form of the Azure OpenAI API *(`/openai/decisions?api-version=${API_VERSION}`)* isn't exposed by the adapter, and a dated Azure OpenAI upstream endpoint is rejected with `502`.
+2. Only the OpenAI Platform and Azure OpenAI upstreams are supported.
 
 ### Supported upstream Decisions APIs
 
-> [!WARNING]
-> The DIAL Core config key that routes Decisions API requests to the adapter is **TBD (pending ai-dial-core confirmation)**. The examples below use `decisionsEndpoint` as a placeholder name. The adapter itself doesn't depend on the key: it only reads the `X-UPSTREAM-ENDPOINT` and `X-UPSTREAM-KEY` headers sent by DIAL Core.
+A DIAL deployment becomes callable via the Decisions API once the `openaiDecisions` [interface](https://github.com/epam/ai-dial-core/blob/development/docs/dynamic-settings/models.md#modelsmodel_nameinterfaces) is declared for it in the DIAL Core config.
 
 #### Azure OpenAI Decisions API
 
-Both `https://${AZURE_OPENAI_SERVICE_NAME}.openai.azure.com/openai/v1/decisions` and `https://${AZURE_OPENAI_SERVICE_NAME}.cognitiveservices.azure.com/openai/v1/decisions` upstream endpoints are supported. The `overrideName` is the Azure OpenAI deployment name. The `key` is optional; when it's missing, the adapter uses an Entra ID token.
+Both `https://${AZURE_OPENAI_SERVICE_NAME}.openai.azure.com` and `https://${AZURE_OPENAI_SERVICE_NAME}.cognitiveservices.azure.com` upstreams are supported. The `overrideName` is the Azure OpenAI deployment name. The `key` is optional; when it's missing, the adapter uses an Entra ID token.
 
 <details><summary>DIAL Core Config</summary>
 
@@ -1833,10 +1831,13 @@ Both `https://${AZURE_OPENAI_SERVICE_NAME}.openai.azure.com/openai/v1/decisions`
     "${DIAL_DEPLOYMENT_ID}": {
       "type": "chat",
       "overrideName": "${AZURE_OPENAI_DEPLOYMENT_ID}",
-      "decisionsEndpoint": "${ADAPTER_ORIGIN}/openai/v1/decisions",
+      "baseUrl": "${ADAPTER_ORIGIN}",
+      "interfaces": {
+        "openaiDecisions": { "mode": "passthrough" }
+      },
       "upstreams": [
         {
-          "decisionsEndpoint": "https://${AZURE_OPENAI_SERVICE_NAME}.openai.azure.com/openai/v1/decisions",
+          "baseUrl": "https://${AZURE_OPENAI_SERVICE_NAME}.openai.azure.com",
           "key": "${OPTIONAL_API_KEY}"
         }
       ]
@@ -1859,11 +1860,18 @@ The `key` is required; the adapter returns `401` without it.
     "${DIAL_DEPLOYMENT_ID}": {
       "type": "chat",
       "overrideName": "gpt-6-luna",
-      "decisionsEndpoint": "${ADAPTER_ORIGIN}/openai/v1/decisions",
+      "baseUrl": "${ADAPTER_ORIGIN}",
+      "interfaces": {
+        "openaiDecisions": { "mode": "passthrough" }
+      },
       "upstreams": [
         {
-          "decisionsEndpoint": "https://api.openai.com/v1/decisions",
-          "key": "${API_KEY}"
+          "interfaces": {
+            "openaiDecisions": {
+              "endpoint": "https://api.openai.com/v1/decisions",
+              "key": "${API_KEY}"
+            }
+          }
         }
       ]
     }
@@ -2455,13 +2463,6 @@ The [Decisions API](#decisions-api-deployments) upstreams cache the shared `inpu
   }
 }
 ```
-
-The adapter returns the `X-DIAL-CACHE-BREAKPOINT-PATH` and `X-DIAL-CACHE-EXPIRE-AT` headers when the upstream responds with `200` and reports a cache write *(`usage.input_tokens_details.cache_write_tokens` is greater than `0`)*, so that DIAL Core pins the upstream holding the cached prefix for the follow-up requests. A response served from the cache writes nothing, so it carries no headers. The cache expires in 30 minutes, matching the default `prompt_cache_options.ttl` of the upstream *(`"30m"`)*.
-
-The breakpoint is set at:
-
-- the last `input` item, by default;
-- the last `input` item with a `prompt_cache_breakpoint` content part, when `prompt_cache_options.mode` is `"explicit"`. If there is no such item, no headers are returned, since the upstream caches nothing in this case.
 
 ---
 

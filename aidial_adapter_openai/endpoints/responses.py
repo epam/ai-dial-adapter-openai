@@ -18,17 +18,14 @@ from aidial_adapter_openai.configuration.app_config import DeploymentAPIType
 from aidial_adapter_openai.configuration.deployment_type import (
     ChatCompletionDeploymentType as D,
 )
-from aidial_adapter_openai.dial_api.attachment import (
-    download_dial_urls_in_request,
-)
 from aidial_adapter_openai.dial_api.request import (
     get_upstream_endpoint,
 )
 from aidial_adapter_openai.dial_api.storage import (
     create_file_storage,
 )
-from aidial_adapter_openai.responses.attachments import (
-    RESPONSES_ATTACHMENT_RULES,
+from aidial_adapter_openai.responses.request import (
+    download_dial_urls_in_request,
 )
 from aidial_adapter_openai.utils.caching import (
     build_cache_headers,
@@ -40,6 +37,7 @@ from aidial_adapter_openai.utils.parsers import (
     parse_body,
     responses_parser,
 )
+from aidial_adapter_openai.utils.passthrough import get_passthrough_headers
 from aidial_adapter_openai.utils.request import get_request_app_config
 from aidial_adapter_openai.utils.sse_stream import chunk_sse_events
 from aidial_adapter_openai.utils.streaming import add_sse_bytes_heartbeat
@@ -49,10 +47,6 @@ from aidial_adapter_openai.utils.upstream_headers import (
 from aidial_adapter_openai.utils.validation import RequestValue
 
 _PATH = "/responses"
-
-# The upstream body is relayed decoded - the SSE framing has to be legible to
-# re-chunk it - so the upstream's content framing no longer describes it.
-_DROPPED_HEADERS = ("content-length", "content-encoding")
 
 
 def _to_text(content: bytes) -> str:
@@ -118,7 +112,7 @@ async def _prepare_request_body(
     file_storage = create_file_storage(request.headers)
     raw_body = request_body.unwrap_dict()
     request_modified = await download_dial_urls_in_request(
-        file_storage, raw_body, RESPONSES_ATTACHMENT_RULES
+        file_storage, raw_body
     )
 
     return raw_body if request_modified else await request.body()
@@ -182,11 +176,7 @@ class _ResponsesContext:
         )
 
         app_config = get_request_app_config(self.request)
-        headers = {
-            k: v
-            for k, v in response.headers.items()
-            if k not in _DROPPED_HEADERS
-        }
+        headers = get_passthrough_headers(response)
         if response.status_code == HTTPStatus.OK:
             headers |= dial_caching_headers or {}
 

@@ -33,14 +33,11 @@ from openai.types.responses.response_input_param import (
     Message,
 )
 
-from aidial_adapter_openai.dial_api.attachment import (
-    download_dial_urls_in_request,
-)
 from aidial_adapter_openai.dial_api.storage import (
     FileStorage,
 )
-from aidial_adapter_openai.responses.attachments import (
-    RESPONSES_ATTACHMENT_RULES,
+from aidial_adapter_openai.responses.request import (
+    download_dial_urls_in_request,
 )
 from tests.conftest import OpenAIClientFactory
 from tests.utils.mock_server import MockServer
@@ -196,9 +193,7 @@ class TestDownloadDialUrlsInRequestSuccess:
     ):
         request = copy.deepcopy(req)
 
-        assert not await download_dial_urls_in_request(
-            file_storage, request, RESPONSES_ATTACHMENT_RULES
-        )
+        assert not await download_dial_urls_in_request(file_storage, request)
         assert request == req
 
     async def test_download_dial_urls_in_request_message_image(
@@ -206,9 +201,7 @@ class TestDownloadDialUrlsInRequestSuccess:
     ):
         request = _message([_image(url_case.url)], with_type)
 
-        inlined = await download_dial_urls_in_request(
-            file_storage, request, RESPONSES_ATTACHMENT_RULES
-        )
+        inlined = await download_dial_urls_in_request(file_storage, request)
         assert inlined == url_case.is_dial
         part: dict = request["input"][0]["content"][0]  # type: ignore
 
@@ -219,9 +212,7 @@ class TestDownloadDialUrlsInRequestSuccess:
     ):
         request = _message([_file(url_case.url)], with_type)
 
-        inlined = await download_dial_urls_in_request(
-            file_storage, request, RESPONSES_ATTACHMENT_RULES
-        )
+        inlined = await download_dial_urls_in_request(file_storage, request)
         assert inlined == url_case.is_dial
         part: dict = request["input"][0]["content"][0]  # type: ignore
 
@@ -232,9 +223,7 @@ class TestDownloadDialUrlsInRequestSuccess:
     ):
         request = _function_call([_image_content(url_case.url)])
 
-        inlined = await download_dial_urls_in_request(
-            file_storage, request, RESPONSES_ATTACHMENT_RULES
-        )
+        inlined = await download_dial_urls_in_request(file_storage, request)
         assert inlined == url_case.is_dial
         part: dict = request["input"][0]["output"][0]  # type: ignore
 
@@ -245,9 +234,7 @@ class TestDownloadDialUrlsInRequestSuccess:
     ):
         request = _function_call([_file_content(url_case.url)])
 
-        inlined = await download_dial_urls_in_request(
-            file_storage, request, RESPONSES_ATTACHMENT_RULES
-        )
+        inlined = await download_dial_urls_in_request(file_storage, request)
         assert inlined == url_case.is_dial
         part: dict = request["input"][0]["output"][0]  # type: ignore
 
@@ -258,9 +245,7 @@ class TestDownloadDialUrlsInRequestSuccess:
     ):
         request = _custom_tool_call([_image(url_case.url)])
 
-        inlined = await download_dial_urls_in_request(
-            file_storage, request, RESPONSES_ATTACHMENT_RULES
-        )
+        inlined = await download_dial_urls_in_request(file_storage, request)
         assert inlined == url_case.is_dial
         part: dict = request["input"][0]["output"][0]  # type: ignore
 
@@ -271,9 +256,7 @@ class TestDownloadDialUrlsInRequestSuccess:
     ):
         request = _custom_tool_call([_file(url_case.url)])
 
-        inlined = await download_dial_urls_in_request(
-            file_storage, request, RESPONSES_ATTACHMENT_RULES
-        )
+        inlined = await download_dial_urls_in_request(file_storage, request)
         assert inlined == url_case.is_dial
         part: dict = request["input"][0]["output"][0]  # type: ignore
 

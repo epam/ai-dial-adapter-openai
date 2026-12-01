@@ -14,14 +14,7 @@ from aidial_adapter_openai.configuration.app_config import DeploymentAPIType
 from aidial_adapter_openai.configuration.deployment_type import (
     ChatCompletionDeploymentType as D,
 )
-from aidial_adapter_openai.decisions.attachments import (
-    DECISIONS_ATTACHMENT_RULES,
-)
-from aidial_adapter_openai.dial_api.attachment import (
-    download_dial_urls_in_request,
-)
 from aidial_adapter_openai.dial_api.request import get_upstream_endpoint
-from aidial_adapter_openai.dial_api.storage import create_file_storage
 from aidial_adapter_openai.utils.caching import (
     build_cache_headers,
     get_decisions_breakpoint_path,
@@ -34,6 +27,7 @@ from aidial_adapter_openai.utils.parsers import (
     decisions_parser,
     parse_body,
 )
+from aidial_adapter_openai.utils.passthrough import get_passthrough_headers
 from aidial_adapter_openai.utils.request import get_request_app_config
 from aidial_adapter_openai.utils.upstream_headers import (
     get_upstream_extra_headers,
@@ -44,41 +38,38 @@ from aidial_adapter_openai.utils.upstream_headers import (
 # https://developers.openai.com/api/reference/resources/decisions/methods/create
 _DECISIONS_TTL_SEC = 30 * 60
 
-# The upstream body is relayed decoded,
-# so the upstream's content framing no longer describes it.
-_DROPPED_HEADERS = ("content-length", "content-encoding")
 
-
-def _read_cache_write_tokens(content: bytes) -> int | None:
+def _get_cache_tokens(content: bytes) -> tuple[int, int]:
     try:
         body = json.loads(content)
     except ValueError:
-        return None
+        return 0, 0
 
     usage = body.get("usage") if isinstance(body, dict) else None
     details = (
         usage.get("input_tokens_details") if isinstance(usage, dict) else None
     )
-    tokens = (
-        details.get("cache_write_tokens") if isinstance(details, dict) else None
-    )
-    if isinstance(tokens, int) and not isinstance(tokens, bool):
-        return tokens
-    return None
+    if not isinstance(details, dict):
+        return 0, 0
+
+    def _get_tokens(field: str) -> int:
+        tokens = details.get(field)
+        return tokens if isinstance(tokens, int) else 0
+
+    return _get_tokens("cached_tokens"), _get_tokens("cache_write_tokens")
 
 
 async def _get_cache_headers(
     request: FastAPIRequest, request_body: Mapping[str, Any], content: bytes
 ) -> dict[str, str] | None:
-    cache_write_tokens = _read_cache_write_tokens(content)
-    if cache_write_tokens is None or cache_write_tokens <= 0:
-        return None
-
-    return await build_cache_headers(
-        request_headers=request.headers,
-        breakpoint_path=get_decisions_breakpoint_path(request_body),
-        ttl_sec=_DECISIONS_TTL_SEC,
-    )
+    cache_read_tokens, cache_write_tokens = _get_cache_tokens(content)
+    if cache_read_tokens > 0 or cache_write_tokens > 0:
+        return await build_cache_headers(
+            request_headers=request.headers,
+            breakpoint_path=get_decisions_breakpoint_path(request_body),
+            ttl_sec=_DECISIONS_TTL_SEC,
+        )
+    return None
 
 
 async def decisions_create(request: FastAPIRequest) -> FastAPIResponse:
@@ -111,30 +102,21 @@ async def decisions_create(request: FastAPIRequest) -> FastAPIResponse:
             f"Unexpected client for the deployment backed by Decisions API - {type(client)}"
         )
 
-    raw_body = request_body.unwrap_dict()
-    request_modified = await download_dial_urls_in_request(
-        create_file_storage(request.headers),
-        raw_body,
-        rules=DECISIONS_ATTACHMENT_RULES,
-    )
-
     response = await client.request(
         cast_to=httpx.Response,
         options=FinalRequestOptions.construct(
             method="post",
             url="/decisions",
-            json_data=raw_body if request_modified else await request.body(),
+            json_data=await request.body(),
         ),
-        # The Decisions API has no streaming mode
         stream=False,
     )
     content = await response.aread()
 
-    headers = {
-        k: v for k, v in response.headers.items() if k not in _DROPPED_HEADERS
-    }
+    headers = get_passthrough_headers(response)
     if response.status_code == HTTPStatus.OK:
-        headers |= await _get_cache_headers(request, raw_body, content) or {}
+        body = request_body.unwrap_dict()
+        headers |= await _get_cache_headers(request, body, content) or {}
 
     if logger.isEnabledFor(logging.DEBUG):
         logger.debug(f"response: {content.decode(errors='replace')}")
