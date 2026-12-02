@@ -49,6 +49,7 @@ RUN apk upgrade --no-cache sqlite-libs zlib musl musl-utils
 RUN apk upgrade --no-cache libuuid
 # fix CVE-2026-40355, CVE-2026-40356, CVE-2026-71199, CVE-2026-71200, CVE-2026-107364, CVE-2026-107708, CVE-2026-107778, CVE-2026-107884, CVE-2026-111423, CVE-2026-112314, CVE-2026-112315, CVE-2026-112316, CVE-2026-112317, CVE-2026-112318, CVE-2026-112319, CVE-2026-112320, CVE-2026-112321, CVE-2026-112322, CVE-2026-112323, CVE-2026-118380, CVE-2026-119079
 RUN apk upgrade --no-cache krb5-libs
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
 
 WORKDIR /app
 
