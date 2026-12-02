@@ -34,6 +34,7 @@ async def test_2_plus_3(monkeypatch: pytest.MonkeyPatch) -> None:
             base_url=f"{test_app.base_url}/openaiChatCompletions/anthropic",
             http_client=test_app,
             max_retries=0,
+            default_headers={"X-DIAL-DEPLOYMENT-ID": "gpt-5.5"},
         ) as client,
     ):
         response = await client.messages.create(
