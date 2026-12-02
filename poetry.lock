@@ -2,14 +2,14 @@
 
 [[package]]
 name = "aidial-adapter-anthropic"
-version = "0.22.0"
+version = "0.23.0"
 description = "Package implementing adapter from DIAL Chat Completions API to Anthropic API"
 optional = false
 python-versions = "<4.0,>=3.11"
 groups = ["main"]
 files = [
-    {file = "aidial_adapter_anthropic-0.22.0-py3-none-any.whl", hash = "sha256:05b056e55e4739c7f49381d6ecc1b79e01585fa7c89e8a74d197878ccd6c9e10"},
-    {file = "aidial_adapter_anthropic-0.22.0.tar.gz", hash = "sha256:3128d22a9b2ae128d0c33e87f70086cfa605aac8ffd2ab7eb207baedefa57ac4"},
+    {file = "aidial_adapter_anthropic-0.23.0-py3-none-any.whl", hash = "sha256:4cb0ab9ec15c088a1684c693ccec5d4ef53368b6fd9e7408616a2a47a3e58db6"},
+    {file = "aidial_adapter_anthropic-0.23.0.tar.gz", hash = "sha256:94b71753c2614f3cc83e9d6f52d19012cba3354f03b811fd8e878801abcf0302"},
 ]
 
 [package.dependencies]
@@ -44,14 +44,14 @@ pydantic = ">=1.10,<3"
 
 [[package]]
 name = "aidial-sdk"
-version = "0.47.1"
+version = "0.48.0"
 description = "Framework to create applications and model adapters for AI DIAL"
 optional = false
 python-versions = "<4.0,>=3.11"
 groups = ["main"]
 files = [
-    {file = "aidial_sdk-0.47.1-py3-none-any.whl", hash = "sha256:e101f49b25adca5f479530bf5346f064107229a60aecc8fc19b49dd14ce3e943"},
-    {file = "aidial_sdk-0.47.1.tar.gz", hash = "sha256:c542baf6725ba0bf49863940699a0928291a9fdb9ce70c6a6bd22850b2944160"},
+    {file = "aidial_sdk-0.48.0-py3-none-any.whl", hash = "sha256:6d515ac03744fc3fa1b7063ac3b7c1efdcea95146425b18c1cadbba4d07c0f80"},
+    {file = "aidial_sdk-0.48.0.tar.gz", hash = "sha256:3d44b2be2dae13919d534712e097424177ddc1b46bca54e500c23b6ef5a7f5aa"},
 ]
 
 [package.dependencies]
@@ -4115,4 +4115,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<3.13"
-content-hash = "6b1bd25c809eb3c3fb9536d614889174589e365ed1ccec87319bee1dcf7df1f2"
+content-hash = "d90ffbd56e4bed82abe1a7badf562ba381148c6228da920f824433958a176ff9"
