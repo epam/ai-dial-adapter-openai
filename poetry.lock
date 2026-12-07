@@ -26,14 +26,14 @@ bedrock = ["botocore (>=1.10.0)"]
 
 [[package]]
 name = "aidial-client"
-version = "0.16.1"
+version = "0.20.0"
 description = "A Python client library for the AI DIAL API"
 optional = false
-python-versions = "<3.14,>=3.10"
+python-versions = "<3.14,>=3.11"
 groups = ["main"]
 files = [
-    {file = "aidial_client-0.16.1-py3-none-any.whl", hash = "sha256:8cbc25ca28d54c19559c6f06b46ef5fa7cf4f4205bf91d6769b5fb951b51f00b"},
-    {file = "aidial_client-0.16.1.tar.gz", hash = "sha256:6dce4b6d8254727b5eb69c5343c6117dc7bb43acbae4dbaf9087571100c35d69"},
+    {file = "aidial_client-0.20.0-py3-none-any.whl", hash = "sha256:c3c928a8a4e9246b00963fbf201d00a300ec20ab11cfd9c35334ef838711bdad"},
+    {file = "aidial_client-0.20.0.tar.gz", hash = "sha256:262fdedf1f16a2d8579f63eb1e46afdac8c57918fba70b147f6109230beaf4f9"},
 ]
 
 [package.dependencies]
@@ -4118,4 +4118,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<3.13"
-content-hash = "d50821eeaf0d4913418ba0e2b57fb735d29b49d491f64ad756537b436cff02ba"
+content-hash = "3312f50d5a8421ed8be1ade28c7f4ed25a00d9cc41141f80ce614944b27b2c80"
