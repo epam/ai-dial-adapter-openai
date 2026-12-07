@@ -102,7 +102,8 @@ class FileStorage:
 
     async def get_human_readable_name(self, link: str) -> str:
         with contextlib.suppress(Exception):
-            link = self.client.files.get_display_name(link)
+            # `None` when the link points at the bucket root
+            link = self.client.files.get_display_name(link) or link
 
         return self._decode_link(link)
 
