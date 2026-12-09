@@ -16,9 +16,10 @@ concurrency:
 
 jobs:
   release:
-    uses: epam/ai-dial-ci/.github/workflows/python_docker_release.yml@5.1.0
+    uses: epam/ai-dial-ci/.github/workflows/python_docker_release.yml@6.0.1
     with:
       promote: ${{ github.event_name == 'workflow_dispatch' && inputs.promote }}
+      dockerhub-enabled: true
       python-version: 3.11
       poetry-version: 2.1.1
       platforms: "linux/amd64,linux/arm64"
