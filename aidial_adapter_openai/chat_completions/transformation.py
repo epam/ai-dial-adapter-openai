@@ -1,6 +1,6 @@
 import asyncio
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from aidial_sdk.exceptions import InvalidRequestError
 from openai.types.chat import (
@@ -38,6 +38,8 @@ from aidial_adapter_openai.utils.validation import RequestValue
 class Error:
     name: str
     message: str
+    # The internal failure reason, for logging only
+    reason: str = field(default="", compare=False)
 
 
 class MessageTransformer:
@@ -65,17 +67,13 @@ class MessageTransformer:
         try:
             return await dial_resource.download(self.file_storage)
         except Exception as e:
-            logger.error(
-                f"Failed to download {dial_resource.entity_name}: {str(e)}"
-            )
-
             name = await dial_resource.get_resource_name(self.file_storage)
             message = (
                 e.message
                 if isinstance(e, ValidationError)
                 else f"Failed to download the {dial_resource.entity_name}"
             )
-            self.errors.add(Error(name=name, message=message))
+            self.errors.add(Error(name=name, message=message, reason=str(e)))
             return None
 
     async def download_attachments(
@@ -229,6 +227,13 @@ class ResourceProcessor:
 
         if errors:
             fails = sorted(errors)
+            logger.warning(
+                "Failed to download resources: "
+                + "; ".join(
+                    f"{error.name!r}: {error.reason}" for error in fails
+                )
+            )
+
             msg = "The following files failed to process:\n"
             msg += "\n".join(
                 f"{idx}. {error.name}: {decapitalize(error.message)}"

@@ -21,9 +21,13 @@ class MessageState(BaseModel):
 def get_message_content_from_state(
     idx: int, message: ChatCompletionMessageParam
 ) -> list[ResponseInputItemParam] | None:
-    if (cc := message.get("custom_content")) and (state := cc.get("state")):
+    if (
+        (cc := message.get("custom_content"))
+        and (state_dict := cc.get("state"))
+        and "responses_output" in state_dict
+    ):
         try:
-            state = MessageState.model_validate(state)
+            state = MessageState.model_validate(state_dict)
             return [block.to_dict() for block in state.responses_output]  # type: ignore
         except pydantic.ValidationError as e:
             logger.error(
