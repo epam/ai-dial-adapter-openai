@@ -1,7 +1,7 @@
 import re
 
 from aidial_sdk.exceptions import HTTPException as DialException
-from openai import APIStatusError
+from anthropic import APIStatusError
 
 from aidial_adapter_openai.utils.adapter_exception import AdapterException
 
@@ -26,10 +26,14 @@ def _get_exception_type(status_code: int) -> str | None:
 
 
 def _get_error_message(e: APIStatusError) -> str:
-    if isinstance(body := e.body, dict) and isinstance(
-        (msg := body.get("message")), str
-    ):
-        return msg
+    if isinstance(body := e.body, dict):
+        # Anthropic wraps the details: {"type": "error", "error": {"message": ...}}.
+        # The flat shape is kept for gateways that don't wrap the error.
+        error = body.get("error")
+        if isinstance(error, dict) and isinstance(error.get("message"), str):
+            return error["message"]
+        if isinstance(body.get("message"), str):
+            return body["message"]
     return e.message
 
 
