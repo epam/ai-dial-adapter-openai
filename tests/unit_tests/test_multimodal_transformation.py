@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 from aidial_sdk.exceptions import HTTPException as DialException
 
@@ -134,6 +136,7 @@ async def test_transform_to_content_parts(
 
 async def test_transform_messages_not_found(
     mock_resource_processor: ResourceProcessor,
+    caplog: pytest.LogCaptureFixture,
 ):
     messages = [
         {
@@ -148,8 +151,16 @@ async def test_transform_messages_not_found(
         }
     ]
 
-    with pytest.raises(DialException) as exc:
+    with caplog.at_level(logging.WARNING), pytest.raises(DialException) as exc:
         await mock_resource_processor.transform_messages(RequestValue(messages))
+
+    assert [(r.levelno, r.message) for r in caplog.records] == [
+        (
+            logging.WARNING,
+            "Failed to download resources: "
+            "'not_found1.jpg': File not found; 'not_found2.jpg': File not found",
+        )
+    ]
 
     assert (
         exc.value.message

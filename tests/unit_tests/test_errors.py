@@ -1,4 +1,5 @@
 import json
+import logging
 from collections.abc import AsyncIterable, AsyncIterator, Callable
 from typing import Any
 from unittest.mock import patch
@@ -531,7 +532,7 @@ async def test_no_request_response_validation(test_app: httpx.AsyncClient):
 
 
 @respx.mock
-async def test_status_error_from_upstream(test_app: httpx.AsyncClient):
+async def test_status_error_from_upstream(test_app: httpx.AsyncClient, caplog):
     respx.post(
         "http://localhost:5001/openai/deployments/gpt-4/chat/completions?api-version=2023-03-15-preview"
     ).respond(status_code=400, content="Bad request")
@@ -547,6 +548,9 @@ async def test_status_error_from_upstream(test_app: httpx.AsyncClient):
 
     assert response.status_code == 400
     assert response.text == "Bad request"
+
+    caught = [r for r in caplog.records if "Caught exception" in r.message]
+    assert caught and all(r.levelno == logging.WARNING for r in caught)
 
 
 @respx.mock
@@ -576,7 +580,7 @@ async def test_status_error_from_upstream_with_headers(
 
 
 @respx.mock
-async def test_timeout_error_from_upstream(test_app: httpx.AsyncClient):
+async def test_timeout_error_from_upstream(test_app: httpx.AsyncClient, caplog):
     respx.post(
         "http://localhost:5001/openai/deployments/gpt-4/chat/completions?api-version=2023-03-15-preview"
     ).mock(side_effect=httpx.ReadTimeout("Timeout error"))
@@ -599,6 +603,9 @@ async def test_timeout_error_from_upstream(test_app: httpx.AsyncClient):
             "display_message": "Request timed out. Please try again later.",
         }
     }
+
+    caught = [r for r in caplog.records if "Caught exception" in r.message]
+    assert caught and all(r.levelno == logging.ERROR for r in caught)
 
 
 @respx.mock
@@ -840,12 +847,12 @@ async def test_unexpected_multi_modal_input_streaming(
     )
 
     file_not_supported = (
-        "Content part type 'file' is not supported by the tokenizer. "
+        "Content part type 'file' is not supported by the tokenizer of the deployment 'gpt-4'. "
         "Tokens for this content part will be ignored."
     )
 
     image_not_supported = (
-        "Image content detected, however, the image tokenization algorithm is not known for this deployment. "
+        "Image content detected, however, the image tokenization algorithm is not known for the deployment 'gpt-4'. "
         "Tokens for the image will be ignored. "
         "Declare the deployment in either GPT4O_DEPLOYMENTS or GPT4O_MINI_DEPLOYMENTS "
         "to specify the image tokenization algorithm."

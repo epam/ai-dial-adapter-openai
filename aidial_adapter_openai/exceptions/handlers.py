@@ -1,4 +1,5 @@
 import http
+import logging
 import re
 from functools import wraps
 
@@ -134,6 +135,11 @@ def _expose_error_message_to_user(e: AdapterException) -> AdapterException:
     return e
 
 
+def get_log_level(e: AdapterException) -> int:
+    # Client errors are caused by the user input, not by the adapter
+    return logging.WARNING if e.status_code < 500 else logging.ERROR
+
+
 def fastapi_exception_handler(
     request: FastAPIRequest, e: Exception
 ) -> FastAPIResponse:
@@ -150,7 +156,8 @@ def adapter_exception_handler(
 ) -> FastAPIResponse:
     adapter_exception = to_adapter_exception(e)
 
-    logger.error(
+    logger.log(
+        get_log_level(adapter_exception),
         f"Caught exception: {type(e).__module__}.{type(e).__name__}. "
         f"Converted to the adapter exception: {adapter_exception!r}",
         exc_info=e,
@@ -173,9 +180,11 @@ def dial_exception_decorator(func):
             return await func(*args, **kwargs)
         except Exception as e:
             dial_exception = _to_dial_exception(e)
-            logger.exception(
+            logger.log(
+                get_log_level(dial_exception),
                 f"Caught exception: {type(e).__module__}.{type(e).__name__}. "
-                f"The exception converted to the dial exception: {dial_exception!r}."
+                f"The exception converted to the dial exception: {dial_exception!r}.",
+                exc_info=e,
             )
             raise dial_exception from e
 

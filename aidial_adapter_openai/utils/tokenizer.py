@@ -186,13 +186,19 @@ async def _tokenize_message(
 
 
 class Tokenizer(BaseTokenizer[MultiModalMessage]):
+    deployment_id: str
     image_tokenizer: ImageTokenizer | None
     warnings: set[str]
 
     def __init__(
-        self, *, model: str, image_tokenizer: ImageTokenizer | None = None
+        self,
+        *,
+        model: str,
+        deployment_id: str,
+        image_tokenizer: ImageTokenizer | None = None,
     ):
         super().__init__(model)
+        self.deployment_id = deployment_id
         self.image_tokenizer = image_tokenizer
         self.warnings = set()
 
@@ -203,14 +209,14 @@ class Tokenizer(BaseTokenizer[MultiModalMessage]):
         if ty == "image_url" and self.image_tokenizer is None:
             env_vars = " or ".join(IMAGE_SUPPORTING_DEPLOYMENTS)
             self.warnings.add(
-                "Image content detected, however, the image tokenization algorithm is not known for this deployment. "
+                f"Image content detected, however, the image tokenization algorithm is not known for the deployment {self.deployment_id!r}. "
                 "Tokens for the image will be ignored. "
                 f"Declare the deployment in either {env_vars} to specify the image tokenization algorithm."
             )
 
         if ty != "image_url":
             self.warnings.add(
-                f"Content part type {ty!r} is not supported by the tokenizer. "
+                f"Content part type {ty!r} is not supported by the tokenizer of the deployment {self.deployment_id!r}. "
                 "Tokens for this content part will be ignored."
             )
 
@@ -259,5 +265,6 @@ def create_tiktoken_tokenizer(
     )
     return Tokenizer(
         model=tiktoken_model,
+        deployment_id=deployment_id,
         image_tokenizer=get_image_tokenizer(deployment_type),
     )
